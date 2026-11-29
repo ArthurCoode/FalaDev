@@ -18,9 +18,9 @@ use App\Models\User;
 use App\Speech\Contracts\SpeechToText;
 use App\Speech\Contracts\TextToSpeech;
 use App\Speech\ElevenLabsTextToSpeech;
-use App\Speech\FakeSpeechToText;
 use App\Speech\FakeTextToSpeech;
 use App\Speech\PrerecordedPhrases;
+use App\Speech\SpeechToTextFactory;
 use App\Study\Curriculum;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -52,10 +52,8 @@ class AppServiceProvider extends ServiceProvider
             default => throw new InvalidArgumentException('Unsupported TTS driver: '.config('faladev.speech.tts')),
         });
 
-        $this->app->bind(SpeechToText::class, fn () => match (config('faladev.speech.stt')) {
-            'fake' => new FakeSpeechToText,
-            default => throw new InvalidArgumentException('Unsupported STT driver: '.config('faladev.speech.stt')),
-        });
+        $this->app->bind(SpeechToText::class, fn ($app) => $app->make(SpeechToTextFactory::class)
+            ->make((string) config('faladev.speech.stt')));
 
         $this->app->bind(Interviewer::class, fn () => match (config('faladev.interview.interviewer')) {
             'fake' => new FakeInterviewer,

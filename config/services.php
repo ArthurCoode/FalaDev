@@ -39,8 +39,19 @@ return [
         'key' => env('ANTHROPIC_API_KEY'),
     ],
 
+    // Speech-to-text candidates (php artisan faladev:compare-stt).
+    'openai' => [
+        'key' => env('OPENAI_API_KEY'),
+    ],
+
+    'deepgram' => [
+        'key' => env('DEEPGRAM_API_KEY'),
+        'model' => env('DEEPGRAM_MODEL', 'nova-3'),
+    ],
+
     'elevenlabs' => [
         'key' => env('ELEVENLABS_API_KEY'),
+        'stt_model_id' => env('ELEVENLABS_STT_MODEL_ID', 'scribe_v2'),
         'base_url' => env('ELEVENLABS_BASE_URL', 'https://api.elevenlabs.io'),
         // "Matilda": American English, professional tone.
         'voice_id' => env('ELEVENLABS_VOICE_ID', 'XrExE9yKIg1WjnnlVkGX'),
