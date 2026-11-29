@@ -52,7 +52,7 @@
   <ul>
     <li>Cada resposta gravada é enviada a um serviço de transcrição para virar texto.</li>
     <li>O áudio não é guardado. Ficam a transcrição que você revisou e enviou e o relatório.</li>
-    <li>O texto das respostas é enviado ao modelo de IA que conduz e avalia a entrevista.</li>
+    <li>O texto das respostas é enviado ao modelo de IA que conduz e avalia a entrevista (Claude, da Anthropic).</li>
   </ul>
 
   <h2>Dados técnicos</h2>
@@ -62,6 +62,7 @@
   <ul>
     <li>No histórico, abra uma entrevista e use “Apagar entrevista”: perguntas, respostas e relatório são apagados.</li>
     <li>Em Configurações, “Excluir conta” apaga a conta e todas as entrevistas.</li>
+    <li>Contas criadas por “Entrar sem cadastro” são apagadas sozinhas, com tudo o que foi feito nelas, depois de {{ config('faladev.demo.lifetime_days') }} dias.</li>
   </ul>
 
   <h2>Treinamento de modelos</h2>
