@@ -3,10 +3,13 @@
 namespace App\Interview;
 
 use App\Enums\InterviewStatus;
+use App\Enums\PilotEventType;
 use App\Interview\Contracts\Interviewer;
+use App\Interview\Exceptions\InterviewerUnavailable;
 use App\Jobs\EvaluateInterview;
 use App\Models\InterviewSession;
 use App\Models\InterviewTurn;
+use App\Models\PilotEvent;
 use App\Services\InterviewUsage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +24,10 @@ use Illuminate\Validation\ValidationException;
  * Only the coarse lifecycle is stored on the server: while the interview
  * runs the session stays "asking". Recording, transcribing and reviewing are
  * browser states, because nothing is persisted until the user sends.
+ *
+ * Choosing the next question may call the LLM. If it fails, the whole step
+ * rolls back (the interview is not started, the answer is not saved) and the
+ * user is asked to try again; the transcript stays on their screen.
  */
 class InterviewFlow
 {
@@ -31,7 +38,7 @@ class InterviewFlow
 
     public function start(InterviewSession $session): void
     {
-        DB::transaction(function () use ($session) {
+        $this->withInterviewer($session, fn () => DB::transaction(function () use ($session) {
             $session = $this->lock($session);
 
             if ($session->status === InterviewStatus::Asking) {
@@ -64,7 +71,7 @@ class InterviewFlow
             $this->usage->recordInterviewStarted($session);
 
             $this->askNextOrComplete($session, position: 1);
-        });
+        }), 'Não foi possível começar a entrevista agora. Tente de novo em instantes.');
     }
 
     /**
@@ -72,7 +79,7 @@ class InterviewFlow
      */
     public function submitAnswer(InterviewSession $session, InterviewTurn $turn, string $transcript): void
     {
-        DB::transaction(function () use ($session, $turn, $transcript) {
+        $this->withInterviewer($session, fn () => DB::transaction(function () use ($session, $turn, $transcript) {
             $session = $this->lock($session);
             $turn->refresh();
 
@@ -95,7 +102,7 @@ class InterviewFlow
             }
 
             $this->askNextOrComplete($session, position: $turn->position + 1);
-        });
+        }), 'O entrevistador não respondeu agora. Sua resposta ainda não foi enviada; tente enviar de novo.');
     }
 
     /**
@@ -150,11 +157,31 @@ class InterviewFlow
             return;
         }
 
-        $session->turns()->create([
+        $turn = new InterviewTurn([
             'position' => $position,
             'question' => $next->text,
             'is_follow_up' => $next->isFollowUp,
         ]);
+        $turn->metadata = $next->metadata === [] ? null : $next->metadata;
+        $session->turns()->save($turn);
+    }
+
+    /**
+     * Runs a step that may ask the interviewer for a question. The event is
+     * recorded outside the rolled-back transaction, so it is not lost.
+     *
+     * @param  callable(): void  $step
+     */
+    private function withInterviewer(InterviewSession $session, callable $step, string $message): void
+    {
+        try {
+            $step();
+        } catch (InterviewerUnavailable $e) {
+            report($e);
+            PilotEvent::record(PilotEventType::InterviewerFailed, $session->user_id, $session->id);
+
+            throw ValidationException::withMessages(['status' => $message]);
+        }
     }
 
     /**

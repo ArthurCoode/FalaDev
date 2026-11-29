@@ -35,6 +35,10 @@ return [
         ],
     ],
 
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+    ],
+
     'elevenlabs' => [
         'key' => env('ELEVENLABS_API_KEY'),
         'base_url' => env('ELEVENLABS_BASE_URL', 'https://api.elevenlabs.io'),

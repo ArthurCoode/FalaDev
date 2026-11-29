@@ -31,4 +31,15 @@ enum InterviewDuration: int
             self::Long => 'Sessão completa, mais próxima de uma entrevista real.',
         };
     }
+
+    /**
+     * Main questions planned for this duration. Follow-ups come on top.
+     */
+    public function mainQuestions(): int
+    {
+        return match ($this) {
+            self::Short => 3,
+            self::Long => 4,
+        };
+    }
 }

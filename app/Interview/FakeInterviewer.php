@@ -3,7 +3,6 @@
 namespace App\Interview;
 
 use App\Enums\InterviewCategory;
-use App\Enums\InterviewDuration;
 use App\Interview\Contracts\Interviewer;
 use App\Models\InterviewSession;
 
@@ -15,12 +14,6 @@ use App\Models\InterviewSession;
  */
 class FakeInterviewer implements Interviewer
 {
-    /** Main questions per session, by duration. */
-    private const MAIN_QUESTIONS = [
-        InterviewDuration::Short->value => 3,
-        InterviewDuration::Long->value => 4,
-    ];
-
     /** @var array<string, array{questions: list<string>, follow_ups: list<string>}> */
     private const SCRIPT = [
         InterviewCategory::Algorithms->value => [
@@ -77,7 +70,7 @@ class FakeInterviewer implements Interviewer
             return new NextQuestion($followUps[($mainAsked - 1) % count($followUps)], isFollowUp: true);
         }
 
-        if ($mainAsked < self::MAIN_QUESTIONS[$session->duration_minutes->value]) {
+        if ($mainAsked < $session->duration_minutes->mainQuestions()) {
             return new NextQuestion($script['questions'][$mainAsked]);
         }
 

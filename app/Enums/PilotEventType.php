@@ -16,6 +16,9 @@ enum PilotEventType: string
     /** The STT provider failed on an answer. */
     case TranscriptionFailed = 'transcription_failed';
 
+    /** The interviewer (LLM) could not choose the next question. */
+    case InterviewerFailed = 'interviewer_failed';
+
     /** The report could not be produced. */
     case EvaluationFailed = 'evaluation_failed';
 
