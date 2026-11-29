@@ -14,6 +14,9 @@ return [
 
     'usage' => [
         'monthly_session_limit' => (int) env('FALADEV_MONTHLY_SESSION_LIMIT', 10),
+        // Interviews started per day across all accounts (0 = no limit), to
+        // cap the LLM spend of a public demo. Pilot admins are exempt.
+        'daily_site_limit' => (int) env('FALADEV_DAILY_SITE_LIMIT', 0),
     ],
 
     /*
@@ -74,6 +77,22 @@ return [
 
     'evaluation' => [
         'evaluator' => env('FALADEV_EVALUATOR_DRIVER', 'fake'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Demo access
+    |--------------------------------------------------------------------------
+    |
+    | "Entrar sem cadastro" creates a throwaway, already verified account.
+    | It is deleted with all its data after lifetime_days by
+    | `php artisan model:prune` (scheduled daily in routes/console.php).
+    |
+    */
+
+    'demo' => [
+        'enabled' => (bool) env('FALADEV_DEMO_ENABLED', true),
+        'lifetime_days' => (int) env('FALADEV_DEMO_LIFETIME_DAYS', 7),
     ],
 
     /*

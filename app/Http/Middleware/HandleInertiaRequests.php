@@ -49,6 +49,10 @@ class HandleInertiaRequests extends Middleware
             'study' => fn () => $request->user() ? [
                 'reviewsDue' => app(StudyTrack::class)->reviewsDue($request->user()),
             ] : null,
+            'demo' => [
+                'enabled' => (bool) config('faladev.demo.enabled'),
+                'lifetimeDays' => (int) config('faladev.demo.lifetime_days'),
+            ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

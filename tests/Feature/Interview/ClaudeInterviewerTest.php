@@ -11,6 +11,7 @@ use App\Interview\Contracts\Interviewer;
 use App\Models\InterviewSession;
 use App\Models\PilotEvent;
 use App\Models\UsageRecord;
+use App\Models\User;
 use Tests\Support\FakeStructuredModel;
 
 function claudeInterviewer(): FakeStructuredModel
@@ -182,4 +183,79 @@ test('an action outside the allowed ones counts as a failure', function () {
 
 test('the Claude interviewer has no fixed lines to pre-record', function () {
     expect((new ClaudeInterviewer(new FakeStructuredModel, 'claude-opus-5-5'))->fixedLines())->toBe([]);
+});
+
+test('asking for a hint records it, and asking again returns the same one', function () {
+    $model = claudeInterviewer()->reply(
+        ['action' => 'new_question', 'question' => 'Design a URL shortener.'],
+        ['hint' => 'Think about how many links are created per day.'],
+    );
+    $session = readyClaudeSession();
+    $this->actingAs($session->user)->post(route('interviews.start', $session));
+    $turn = $session->turns()->sole();
+
+    foreach (range(1, 2) as $_) {
+        $this->actingAs($session->user)
+            ->postJson(route('interviews.turns.hint', [$session, $turn]))
+            ->assertOk()
+            ->assertJson(['hint' => 'Think about how many links are created per day.']);
+    }
+
+    $turn->refresh();
+    expect($model->requests)->toHaveCount(2)
+        ->and($turn->hint_used)->toBeTrue()
+        ->and($turn->metadata['hint']['model'])->toBe('claude-opus-5-5')
+        ->and($model->requests[1]['prompt'])->toContain('Current question, not answered yet: Design a URL shortener.');
+});
+
+test('the hint is shown to the interviewer and the evaluator afterwards', function () {
+    $model = claudeInterviewer()->reply(
+        ['action' => 'new_question', 'question' => 'Q1'],
+        ['hint' => 'Start small.'],
+        ['action' => 'follow_up', 'question' => 'F1'],
+    );
+    $session = readyClaudeSession();
+    $this->actingAs($session->user)->post(route('interviews.start', $session));
+    $turn = $session->turns()->sole();
+    $this->actingAs($session->user)->postJson(route('interviews.turns.hint', [$session, $turn]));
+
+    sendAnswer($session, 'My answer.');
+
+    expect($model->requests[2]['prompt'])->toContain('You gave this hint before the answer: Start small.');
+});
+
+test('a hint for an answered question or another user is refused', function () {
+    claudeInterviewer()->reply(
+        ['action' => 'new_question', 'question' => 'Q1'],
+        ['action' => 'follow_up', 'question' => 'F1'],
+    );
+    $session = readyClaudeSession();
+    $this->actingAs($session->user)->post(route('interviews.start', $session));
+    $first = $session->turns()->sole();
+    sendAnswer($session, 'done');
+
+    $this->actingAs($session->user)
+        ->postJson(route('interviews.turns.hint', [$session, $first]))
+        ->assertStatus(422);
+
+    $this->actingAs(User::factory()->create())
+        ->postJson(route('interviews.turns.hint', [$session, $first]))
+        ->assertNotFound();
+});
+
+test('when Claude fails to give a hint, the user can try again', function () {
+    claudeInterviewer()->reply(
+        ['action' => 'new_question', 'question' => 'Q1'],
+        new ModelUnavailable('overloaded'),
+    );
+    $session = readyClaudeSession();
+    $this->actingAs($session->user)->post(route('interviews.start', $session));
+    $turn = $session->turns()->sole();
+
+    $this->actingAs($session->user)
+        ->postJson(route('interviews.turns.hint', [$session, $turn]))
+        ->assertStatus(422)
+        ->assertJsonPath('message', 'Não foi possível gerar uma dica agora. Tente de novo em instantes.');
+
+    expect($turn->fresh()->hint_used)->toBeFalse();
 });

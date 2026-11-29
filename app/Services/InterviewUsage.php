@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\UsageReason;
 use App\Models\InterviewSession;
+use App\Models\UsageRecord;
 use App\Models\User;
 
 /**
@@ -19,6 +20,25 @@ class InterviewUsage
     public function limit(): int
     {
         return (int) config('faladev.usage.monthly_session_limit');
+    }
+
+    /**
+     * Interviews started today by everyone. FalaDev is a portfolio project
+     * whose interviews use a paid LLM, so a public demo needs a ceiling on
+     * the daily spend. 0 means no limit. Pilot admins are exempt.
+     */
+    public function siteLimitReached(User $user): bool
+    {
+        $limit = (int) config('faladev.usage.daily_site_limit');
+
+        if ($limit === 0 || in_array(strtolower($user->email), config('faladev.pilot.admins'), true)) {
+            return false;
+        }
+
+        return UsageRecord::query()
+            ->where('reason', UsageReason::InterviewStarted)
+            ->where('created_at', '>=', now()->startOfDay())
+            ->count() >= $limit;
     }
 
     public function usedThisMonth(User $user): int

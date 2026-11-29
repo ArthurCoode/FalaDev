@@ -329,7 +329,15 @@
         <p class="hero__lead">A IA pergunta em voz alta, você responde falando e recebe notas de conteúdo técnico, comunicação e inglês.</p>
         <div class="btn-row">
           <a class="btn btn--primary" href="{{ $primaryHref }}">{{ $primaryLabel }}<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
-          <a class="btn btn--secondary" href="#como-funciona">Ver como funciona</a>
+          @if (! auth()->check() && config('faladev.demo.enabled'))
+            {{-- Throwaway account, deleted after a few days (DemoController). --}}
+            <form method="POST" action="{{ route('demo') }}" style="display: contents">
+              @csrf
+              <button type="submit" class="btn btn--secondary" style="font: inherit; cursor: pointer" data-test="landing-demo">Entrar sem cadastro</button>
+            </form>
+          @else
+            <a class="btn btn--secondary" href="#como-funciona">Ver como funciona</a>
+          @endif
         </div>
       </div>
       <div class="hero__media span-6 start-7" style="background:none">

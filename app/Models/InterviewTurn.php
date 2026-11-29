@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $answer_transcript
  * @property CarbonImmutable|null $answered_at
  * @property bool $hint_used
+ * @property string|null $hint
  * @property int $repeat_count
  * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable|null $created_at

@@ -22,6 +22,8 @@ declare module '@inertiajs/core' {
             sidebarOpen: boolean;
             /** Null for guests. */
             study: { reviewsDue: number } | null;
+            /** "Entrar sem cadastro": whether it is on and how long the account lasts. */
+            demo: { enabled: boolean; lifetimeDays: number };
             [key: string]: unknown;
         };
     }

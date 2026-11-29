@@ -8,6 +8,7 @@ import { Form, Head } from '@inertiajs/vue3';
 import {
     CircleAlert,
     Clock,
+    Lightbulb,
     LoaderCircle,
     RotateCcw,
     Volume2,
@@ -28,11 +29,11 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
-import { useAudioPlayer } from '@/composables/useAudioPlayer';
+import { canSpeak, useAudioPlayer } from '@/composables/useAudioPlayer';
 import { post } from '@/lib/http';
 import { dashboard } from '@/routes';
 import { finish } from '@/routes/interviews';
-import { repeat } from '@/routes/interviews/turns';
+import { hint as hintRoute, repeat } from '@/routes/interviews/turns';
 import type {
     InterviewerLine,
     InterviewSessionDetails,
@@ -75,10 +76,14 @@ function playCurrent(): void {
     }
 
     heardQuestion.value = false;
+    const question = { url: turn.audioUrl, text: turn.question };
     void player.playSequence(
         props.opening
-            ? [props.opening.audioUrl, turn.audioUrl]
-            : [turn.audioUrl],
+            ? [
+                  { url: props.opening.audioUrl, text: props.opening.text },
+                  question,
+              ]
+            : [question],
     );
 }
 
@@ -89,11 +94,61 @@ function repeatQuestion(): void {
         return;
     }
 
-    void player.play(turn.audioUrl);
+    void player.play({ url: turn.audioUrl, text: turn.question });
     // Counted for the report's context only; failures here do not matter.
     void post(
         repeat.url({ interviewSession: props.session.id, turn: turn.id }),
     ).catch(() => undefined);
+}
+
+// --- Hint --------------------------------------------------------------------
+
+const hint = ref<string | null>(props.currentTurn?.hint ?? null);
+const hintLoading = ref(false);
+const hintError = ref('');
+
+watch(
+    () => props.currentTurn?.id,
+    () => {
+        hint.value = props.currentTurn?.hint ?? null;
+        hintError.value = '';
+    },
+);
+
+async function askForHint(): Promise<void> {
+    const turn = props.currentTurn;
+
+    if (!turn || hintLoading.value) {
+        return;
+    }
+
+    hintLoading.value = true;
+    hintError.value = '';
+
+    try {
+        const response = await post(
+            hintRoute.url({
+                interviewSession: props.session.id,
+                turn: turn.id,
+            }),
+        );
+        const data = (await response.json()) as {
+            hint?: string;
+            message?: string;
+        };
+
+        if (response.ok && data.hint) {
+            hint.value = data.hint;
+        } else {
+            hintError.value =
+                data.message ?? 'Não foi possível gerar uma dica agora.';
+        }
+    } catch {
+        hintError.value =
+            'Sem conexão. Confira a internet e tente pedir a dica de novo.';
+    } finally {
+        hintLoading.value = false;
+    }
 }
 
 // Each new question is read aloud. Browsers may block this autoplay; the
@@ -228,7 +283,7 @@ const remainingLabel = computed(() => {
                 <CardContent class="space-y-3">
                     <div class="flex flex-wrap items-center gap-2">
                         <Button
-                            v-if="currentTurn.audioUrl"
+                            v-if="currentTurn.audioUrl || canSpeak"
                             variant="outline"
                             size="sm"
                             :disabled="
@@ -256,10 +311,25 @@ const remainingLabel = computed(() => {
                             >
                             <template v-else>Ouvir pergunta</template>
                         </Button>
+                        <Button
+                            v-if="!hint"
+                            variant="ghost"
+                            size="sm"
+                            :disabled="hintLoading"
+                            data-test="ask-hint"
+                            @click="askForHint"
+                        >
+                            <LoaderCircle
+                                v-if="hintLoading"
+                                class="animate-spin"
+                            />
+                            <Lightbulb v-else />
+                            Pedir dica
+                        </Button>
                     </div>
                     <p
                         v-if="
-                            !currentTurn.audioUrl ||
+                            (!currentTurn.audioUrl && !canSpeak) ||
                             player.state.value === 'failed'
                         "
                         class="text-xs text-muted-foreground"
@@ -267,6 +337,31 @@ const remainingLabel = computed(() => {
                     >
                         Áudio indisponível para esta pergunta. Leia o texto
                         acima.
+                    </p>
+                    <p
+                        v-else-if="!currentTurn.audioUrl"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Esta pergunta é lida pela voz do seu navegador.
+                    </p>
+                    <div
+                        v-if="hint"
+                        class="rounded-md border border-dashed p-3 text-sm"
+                        role="status"
+                        data-test="hint"
+                    >
+                        <p class="mb-1 font-medium">Dica</p>
+                        <p lang="en">{{ hint }}</p>
+                        <p class="mt-2 text-xs text-muted-foreground">
+                            O relatório leva em conta que você usou uma dica.
+                        </p>
+                    </div>
+                    <p
+                        v-if="hintError"
+                        class="text-sm text-destructive"
+                        role="alert"
+                    >
+                        {{ hintError }}
                     </p>
                 </CardContent>
             </Card>

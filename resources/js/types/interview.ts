@@ -56,6 +56,8 @@ export type InterviewTurnDetails = {
     /** Pre-recorded audio of the question; null when only the text exists. */
     audioUrl: string | null;
     isFollowUp: boolean;
+    /** The hint given for this question, if the user asked for one. */
+    hint: string | null;
     answer: string | null;
 };
 

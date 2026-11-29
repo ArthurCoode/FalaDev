@@ -5,6 +5,7 @@ namespace App\Interview;
 use App\Enums\InterviewCategory;
 use App\Interview\Contracts\Interviewer;
 use App\Models\InterviewSession;
+use App\Models\InterviewTurn;
 
 /**
  * Development stand-in until the LLM interviewer exists. It follows a fixed
@@ -75,6 +76,19 @@ class FakeInterviewer implements Interviewer
         }
 
         return null;
+    }
+
+    /**
+     * A generic nudge per category: the fake interviewer does not read the
+     * question, so it never risks giving a solution away.
+     */
+    public function hint(InterviewSession $session, InterviewTurn $turn): Hint
+    {
+        return new Hint(match ($session->category) {
+            InterviewCategory::Algorithms => 'Try a small example by hand first, then think about which data structure would let you avoid repeated work.',
+            InterviewCategory::SystemDesign => 'Start with the main requirements and the expected scale, then pick the simplest components that meet them.',
+            InterviewCategory::Behavioral => 'Pick one concrete situation and walk through the context, what you did and what happened in the end.',
+        });
     }
 
     public function fixedLines(): array

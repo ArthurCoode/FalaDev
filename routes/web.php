@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ChallengeController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DemoController;
 use App\Http\Controllers\InterviewSessionController;
 use App\Http\Controllers\InterviewTurnController;
 use App\Http\Controllers\PilotEventController;
@@ -13,6 +14,11 @@ use Illuminate\Support\Facades\Route;
 // Public pages are plain Blade (server-rendered HTML for search engines).
 Route::view('/', 'landing')->name('home');
 Route::view('privacidade', 'privacy')->name('privacy');
+
+// "Entrar sem cadastro": a throwaway account, deleted after a few days.
+Route::post('demo', [DemoController::class, 'store'])
+    ->middleware(['guest', 'throttle:5,1'])
+    ->name('demo');
 Route::get('sitemap.xml', fn () => response()
     ->view('sitemap', ['urls' => [route('home'), route('privacy')]])
     ->header('Content-Type', 'application/xml'))->name('sitemap');
@@ -104,6 +110,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->name('transcribe');
             Route::post('answer', [InterviewTurnController::class, 'answer'])->name('answer');
             Route::post('repeat', [InterviewTurnController::class, 'repeat'])->name('repeat');
+            // May call the LLM; the same hint is returned on repeated clicks.
+            Route::post('hint', [InterviewTurnController::class, 'hint'])
+                ->middleware('throttle:10,1')
+                ->name('hint');
         });
 });
 

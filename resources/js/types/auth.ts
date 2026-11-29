@@ -7,6 +7,8 @@ export type User = {
     two_factor_enabled?: boolean;
     /** Set when the user chose "Não exibir novamente" on the tutorial. */
     tutorial_dismissed_at?: string | null;
+    /** Throwaway account from "Entrar sem cadastro", deleted after a few days. */
+    is_demo?: boolean;
     created_at: string;
     updated_at: string;
     [key: string]: unknown;

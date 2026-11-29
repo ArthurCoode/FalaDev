@@ -91,6 +91,45 @@ class ClaudeInterviewer implements Interviewer
         );
     }
 
+    public function hint(InterviewSession $session, InterviewTurn $turn): Hint
+    {
+        $earlier = $session->turns()
+            ->where('position', '<', $turn->position)
+            ->get()
+            ->map(fn (InterviewTurn $t) => "Question: {$t->question}\n<answer>\n{$t->answer_transcript}\n</answer>")
+            ->implode("\n\n");
+
+        $prompt = ($earlier === '' ? '' : "Interview so far:\n\n{$earlier}\n\n")
+            ."Current question, not answered yet: {$turn->question}\n\n"
+            .'The candidate asked for a hint. Write one short hint (1 or 2 spoken sentences) that points to a useful direction or first step without giving the answer, the algorithm name if that is the whole answer, or a complete design.';
+
+        try {
+            $reply = $this->model->generate(
+                model: $this->modelId,
+                system: $this->systemPrompt($session->category, $session->level),
+                prompt: $prompt,
+                schema: [
+                    'type' => 'object',
+                    'properties' => ['hint' => ['type' => 'string']],
+                    'required' => ['hint'],
+                    'additionalProperties' => false,
+                ],
+                effort: 'low',
+                maxTokens: 4000,
+            );
+        } catch (ModelUnavailable $e) {
+            throw new InterviewerUnavailable($e->getMessage(), previous: $e);
+        }
+
+        $hint = trim((string) ($reply->data['hint'] ?? ''));
+
+        if ($hint === '' || mb_strlen($hint) > self::MAX_QUESTION_LENGTH) {
+            throw new InterviewerUnavailable('Claude returned an empty or overly long hint.');
+        }
+
+        return new Hint($hint, ['hint' => $reply->usage()]);
+    }
+
     /**
      * Every question is generated, so there is nothing to pre-record; the
      * opening and closing lines live in config and are recorded anyway.
@@ -182,8 +221,9 @@ class ClaudeInterviewer implements Interviewer
         $history = $turns->map(function (InterviewTurn $turn) {
             $kind = $turn->is_follow_up ? 'Follow-up' : 'Main question';
             $answer = $turn->answer_transcript ?? '';
+            $hint = $turn->hint !== null ? "\n(You gave this hint before the answer: {$turn->hint})" : '';
 
-            return "{$kind}: {$turn->question}\n<answer>\n{$answer}\n</answer>";
+            return "{$kind}: {$turn->question}{$hint}\n<answer>\n{$answer}\n</answer>";
         })->implode("\n\n");
 
         $options = collect($actions)->map(fn (string $action) => match ($action) {

@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Actions on the current question: transcribe a recording, send the
@@ -86,6 +87,22 @@ class InterviewTurnController extends Controller
         $flow->submitAnswer($turn->session, $turn, trim($validated['transcript']));
 
         return to_route('interviews.show', $interviewSession);
+    }
+
+    /**
+     * A short hint for the current question. Counted in the report.
+     */
+    public function hint(Request $request, int $interviewSession, int $turn, InterviewFlow $flow): JsonResponse
+    {
+        $turn = $this->findOwnTurn($request, $interviewSession, $turn);
+
+        try {
+            $hint = $flow->requestHint($turn->session, $turn);
+        } catch (ValidationException $e) {
+            return response()->json(['message' => collect($e->errors())->flatten()->first()], 422);
+        }
+
+        return response()->json(['hint' => $hint]);
     }
 
     public function repeat(Request $request, int $interviewSession, int $turn, InterviewFlow $flow): Response

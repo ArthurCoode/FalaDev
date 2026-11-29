@@ -65,6 +65,12 @@ class InterviewFlow
                 ]);
             }
 
+            if ($this->usage->siteLimitReached($session->user)) {
+                throw ValidationException::withMessages([
+                    'usage' => 'O FalaDev chegou ao limite de entrevistas de hoje. Cada entrevista usa uma IA paga, então o número diário é limitado. Tente de novo amanhã.',
+                ]);
+            }
+
             $session->transitionTo(InterviewStatus::Asking);
             $session->started_at = now();
             $session->save();
@@ -117,6 +123,44 @@ class InterviewFlow
                 $turn->increment('repeat_count');
             }
         });
+    }
+
+    /**
+     * "Can I get a hint?": a short nudge, recorded so the report can take
+     * it into account (FalaDev.md, section 6). Asking again returns the
+     * same hint without calling the interviewer.
+     */
+    public function requestHint(InterviewSession $session, InterviewTurn $turn): string
+    {
+        $hint = null;
+
+        $this->withInterviewer($session, function () use ($session, $turn, &$hint) {
+            $hint = DB::transaction(function () use ($session, $turn) {
+                $session = $this->lock($session);
+                $turn->refresh();
+                $this->ensureInProgress($session);
+
+                if ($turn->isAnswered()) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Esta pergunta já foi respondida.',
+                    ]);
+                }
+
+                if ($turn->hint !== null) {
+                    return $turn->hint;
+                }
+
+                $given = $this->interviewer->hint($session, $turn);
+                $turn->hint = $given->text;
+                $turn->hint_used = true;
+                $turn->metadata = [...($turn->metadata ?? []), ...$given->metadata];
+                $turn->save();
+
+                return $given->text;
+            });
+        }, 'Não foi possível gerar uma dica agora. Tente de novo em instantes.');
+
+        return (string) $hint;
     }
 
     /**

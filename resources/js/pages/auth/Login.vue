@@ -8,7 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { register } from '@/routes';
+import { demo, register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
@@ -106,5 +106,28 @@ defineProps<{
             Não tem uma conta?
             <TextLink :href="register()" :tabindex="5">Criar conta</TextLink>
         </div>
+    </Form>
+
+    <Form
+        v-if="$page.props.demo.enabled"
+        v-bind="demo.form()"
+        v-slot="{ processing }"
+        class="mt-6 border-t pt-6 text-center"
+    >
+        <Button
+            type="submit"
+            variant="outline"
+            class="w-full"
+            :tabindex="6"
+            :disabled="processing"
+            data-test="demo-button"
+        >
+            <Spinner v-if="processing" />
+            Entrar sem cadastro
+        </Button>
+        <p class="mt-2 text-xs text-muted-foreground">
+            Cria uma conta de demonstração, apagada em
+            {{ $page.props.demo.lifetimeDays }} dias.
+        </p>
     </Form>
 </template>

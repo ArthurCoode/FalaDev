@@ -315,6 +315,7 @@ class InterviewSessionController extends Controller
             'question' => $turn->question,
             'audioUrl' => $phrases->url($turn->question),
             'isFollowUp' => $turn->is_follow_up,
+            'hint' => $turn->hint,
             'answer' => $turn->answer_transcript,
         ];
     }
