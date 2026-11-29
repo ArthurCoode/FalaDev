@@ -51,8 +51,17 @@ const props = defineProps<{
         failures: {
             transcriptionRequests: number;
             transcriptionFailures: number;
+            interviewerFailures: number;
             evaluationFailures: number;
             reportsAwaitingRetry: number;
+        };
+        ai: {
+            interviews: number;
+            inputTokensAvg: number | null;
+            outputTokensAvg: number | null;
+            costUsdAvg: number | null;
+            costUsdTotal: number;
+            questionWaitMsAvg: number | null;
         };
         usefulness: {
             reports: number;
@@ -78,6 +87,15 @@ const percent = (part: number, whole: number): string =>
     whole > 0 ? `${Math.round((part / whole) * 100)}%` : '—';
 const orDash = (value: number | null, suffix = ''): string =>
     value === null ? '—' : `${number.format(value)}${suffix}`;
+
+const dollars = new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 4,
+});
+
+const usd = (value: number | null): string =>
+    value === null ? '—' : dollars.format(value);
 
 const periodLabel = (days: number): string =>
     days === 0 ? 'Tudo' : `${days} dias`;
@@ -353,6 +371,10 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
                         <dd class="text-right font-medium tabular-nums">
                             {{ m.failures.transcriptionFailures }}
                         </dd>
+                        <dt>Perguntas que o entrevistador não gerou</dt>
+                        <dd class="text-right font-medium tabular-nums">
+                            {{ m.failures.interviewerFailures }}
+                        </dd>
                         <dt>Relatórios que falharam</dt>
                         <dd class="text-right font-medium tabular-nums">
                             {{ m.failures.evaluationFailures }}
@@ -366,6 +388,48 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
                             {{ orDash(m.answers.repeatsPerQuestion) }}
                         </dd>
                     </dl>
+                </CardContent>
+            </Card>
+
+            <!-- AI cost -->
+            <Card>
+                <CardHeader>
+                    <CardTitle class="text-base">Custo de IA</CardTitle>
+                </CardHeader>
+                <CardContent class="space-y-3">
+                    <dl
+                        class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 text-sm"
+                    >
+                        <dt>Entrevistas com relatório do Claude</dt>
+                        <dd class="text-right font-medium tabular-nums">
+                            {{ m.ai.interviews }}
+                        </dd>
+                        <dt>Custo médio por entrevista (estimado)</dt>
+                        <dd class="text-right font-medium tabular-nums">
+                            {{ usd(m.ai.costUsdAvg) }}
+                        </dd>
+                        <dt>Custo total no período (estimado)</dt>
+                        <dd class="text-right font-medium tabular-nums">
+                            {{ usd(m.ai.costUsdTotal) }}
+                        </dd>
+                        <dt>Tokens por entrevista (entrada / saída)</dt>
+                        <dd class="text-right font-medium tabular-nums">
+                            {{ orDash(m.ai.inputTokensAvg) }} /
+                            {{ orDash(m.ai.outputTokensAvg) }}
+                        </dd>
+                        <dt>Espera média por pergunta</dt>
+                        <dd class="text-right font-medium tabular-nums">
+                            {{
+                                m.ai.questionWaitMsAvg === null
+                                    ? '—'
+                                    : `${(m.ai.questionWaitMsAvg / 1000).toFixed(1)} s`
+                            }}
+                        </dd>
+                    </dl>
+                    <p class="text-xs text-muted-foreground">
+                        Soma as perguntas geradas e o relatório, com os preços
+                        de config/faladev.php. Chamadas que falharam não entram.
+                    </p>
                 </CardContent>
             </Card>
 

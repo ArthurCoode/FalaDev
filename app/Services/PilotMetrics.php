@@ -46,10 +46,64 @@ class PilotMetrics
             'failures' => [
                 'transcriptionRequests' => $this->transcriptionRequests($sessions),
                 'transcriptionFailures' => $events->where('type', PilotEventType::TranscriptionFailed)->count(),
+                'interviewerFailures' => $events->where('type', PilotEventType::InterviewerFailed)->count(),
                 'evaluationFailures' => $events->where('type', PilotEventType::EvaluationFailed)->count(),
                 'reportsAwaitingRetry' => $sessions->where('status', InterviewStatus::FailedRetryable)->count(),
             ],
             'usefulness' => $this->usefulness($sessions),
+            'ai' => $this->aiCost($sessions),
+        ];
+    }
+
+    /**
+     * Language model use per interview with a report written by Claude:
+     * every question asked plus the report. Calls that failed and were
+     * rolled back are not stored, so this is a slight underestimate.
+     *
+     * @param  Collection<int, InterviewSession>  $sessions
+     * @return array{interviews: int, inputTokensAvg: int|null, outputTokensAvg: int|null, costUsdAvg: float|null, costUsdTotal: float, questionWaitMsAvg: int|null}
+     */
+    private function aiCost(Collection $sessions): array
+    {
+        $prices = config('faladev.ai.prices');
+        $cost = fn (array $usage) => (($usage['input_tokens'] ?? 0) * ($prices[$usage['model'] ?? ''][0] ?? 0)
+            + ($usage['output_tokens'] ?? 0) * ($prices[$usage['model'] ?? ''][1] ?? 0)) / 1_000_000;
+
+        $evaluated = $sessions->filter(fn (InterviewSession $s) => isset($s->evaluation?->metadata['evaluator']));
+        $turnsBySession = InterviewTurn::query()
+            ->whereIn('interview_session_id', $evaluated->pluck('id')->all())
+            ->get(['interview_session_id', 'metadata'])
+            ->groupBy('interview_session_id');
+
+        $waits = [];
+        $perInterview = $evaluated->map(function (InterviewSession $session) use ($turnsBySession, $cost, &$waits) {
+            /** @var array<string, mixed> $evaluator */
+            $evaluator = $session->evaluation->metadata['evaluator'];
+            $usages = [$evaluator];
+
+            foreach ($turnsBySession->get($session->id, collect()) as $turn) {
+                if (isset($turn->metadata['interviewer'])) {
+                    $usages[] = $turn->metadata['interviewer'];
+                    $waits[] = (int) ($turn->metadata['interviewer']['duration_ms'] ?? 0);
+                }
+            }
+
+            return [
+                'input' => array_sum(array_column($usages, 'input_tokens')),
+                'output' => array_sum(array_column($usages, 'output_tokens')),
+                'cost' => array_sum(array_map($cost, $usages)),
+            ];
+        });
+
+        $empty = $perInterview->isEmpty();
+
+        return [
+            'interviews' => $perInterview->count(),
+            'inputTokensAvg' => $empty ? null : (int) round($perInterview->avg('input')),
+            'outputTokensAvg' => $empty ? null : (int) round($perInterview->avg('output')),
+            'costUsdAvg' => $empty ? null : round($perInterview->avg('cost'), 4),
+            'costUsdTotal' => round($perInterview->sum('cost'), 4),
+            'questionWaitMsAvg' => $waits === [] ? null : (int) round(array_sum($waits) / count($waits)),
         ];
     }
 

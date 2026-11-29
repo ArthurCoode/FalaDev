@@ -24,6 +24,12 @@ class EvaluateInterview implements ShouldQueue
 {
     use Queueable;
 
+    /** Claude may take a few minutes on a long interview. */
+    public int $timeout = 300;
+
+    /** A failure is shown to the user, who decides whether to retry. */
+    public int $tries = 1;
+
     /** The session may be deleted before the job runs. */
     public bool $deleteWhenMissingModels = true;
 
