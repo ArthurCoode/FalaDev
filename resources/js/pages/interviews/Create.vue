@@ -159,7 +159,8 @@ const categoryIcons = {
                             </li>
                             <li>
                                 O texto das respostas é enviado ao modelo de IA
-                                que conduz e avalia a entrevista.
+                                que conduz e avalia a entrevista (Claude, da
+                                Anthropic).
                             </li>
                             <li>
                                 Guardamos a transcrição e o relatório no seu

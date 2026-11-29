@@ -2,13 +2,16 @@
 
 namespace App\Providers;
 
+use App\Ai\AnthropicStructuredModel;
 use App\Challenges\ChallengeCatalog;
 use App\Challenges\Running\ChallengeJudge;
 use App\Challenges\Running\CodeRunner;
 use App\Challenges\Running\DisabledCodeRunner;
 use App\Challenges\Running\DockerCodeRunner;
+use App\Evaluation\ClaudeEvaluator;
 use App\Evaluation\Contracts\Evaluator;
 use App\Evaluation\FakeEvaluator;
+use App\Interview\ClaudeInterviewer;
 use App\Interview\Contracts\Interviewer;
 use App\Interview\FakeInterviewer;
 use App\Models\User;
@@ -56,11 +59,25 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->bind(Interviewer::class, fn () => match (config('faladev.interview.interviewer')) {
             'fake' => new FakeInterviewer,
+            'claude' => new ClaudeInterviewer(
+                model: new AnthropicStructuredModel(
+                    apiKey: (string) config('services.anthropic.key'),
+                    timeoutSeconds: (float) config('faladev.ai.interviewer_timeout'),
+                ),
+                modelId: (string) config('faladev.ai.interviewer_model'),
+            ),
             default => throw new InvalidArgumentException('Unsupported interviewer driver: '.config('faladev.interview.interviewer')),
         });
 
         $this->app->bind(Evaluator::class, fn () => match (config('faladev.evaluation.evaluator')) {
             'fake' => new FakeEvaluator,
+            'claude' => new ClaudeEvaluator(
+                model: new AnthropicStructuredModel(
+                    apiKey: (string) config('services.anthropic.key'),
+                    timeoutSeconds: (float) config('faladev.ai.evaluator_timeout'),
+                ),
+                modelId: (string) config('faladev.ai.evaluator_model'),
+            ),
             default => throw new InvalidArgumentException('Unsupported evaluator driver: '.config('faladev.evaluation.evaluator')),
         });
 
