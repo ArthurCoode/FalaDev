@@ -13,6 +13,23 @@ jobs:
   ci:
     runs-on: ubuntu-latest
 
+    # Same database as compose.yaml and .env.example: the setup step runs the
+    # migrations against it, and the suite runs on it a second time below.
+    services:
+      pgsql:
+        image: postgres:17
+        env:
+          POSTGRES_DB: faladev
+          POSTGRES_USER: faladev
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U faladev -d faladev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,3 +53,11 @@ jobs:
 
       - name: Run CI Checks
         run: composer ci:check
+
+      # The default suite uses in-memory SQLite (phpunit.xml); this runs it on
+      # PostgreSQL too, where row locks and constraints behave like production.
+      - name: Run tests on PostgreSQL
+        run: php artisan test
+        env:
+          DB_CONNECTION: pgsql
+          DB_DATABASE: faladev
